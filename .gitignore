@@ -1,0 +1,50 @@
+# Secrets and credentials - never commit
+*.key
+*.pem
+*.p12
+*.pfx
+.env
+.env.*
+id_rsa*
+id_ed25519*
+secrets/
+credentials/
+.credentials.yaml
+
+# Local configuration
+*.local
+*.local.*
+!.gitattributes
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Caches and build output
+__pycache__/
+*.py[cod]
+node_modules/
+.venv/
+venv/
+dist/
+build/
+coverage/
+*.log
+*.tmp
+tmp/
+.tmp/
+bin/
+obj/
+.smoke/
+.csharp-review/
+.csharp-review-live/
+.ghagent/
+
+# Local NuGet restore artifacts
+project.assets.json
+*.nuget.g.props
+*.nuget.g.targets

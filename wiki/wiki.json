@@ -1,0 +1,10 @@
+{
+  "repo": "paulmann/csharp-code-review",
+  "branch": "main",
+  "title": "csharp-code-review",
+  "footer": "MIT",
+  "groups": [
+    {"title": "Start", "pages": ["Home.md", "01-Pipeline.md", "02-Configuration.md"]},
+    {"title": "Reference", "pages": ["03-Troubleshooting.md"]}
+  ]
+}

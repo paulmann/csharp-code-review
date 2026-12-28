@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="csharp-code-review — Roslyn analyzer pipeline for C#: StyleCop, Roslynator, SonarAnalyzer, dotnet format">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#1b3354"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#background)"/>
+  <rect x="0" y="0" width="1280" height="5" rx="0" fill="#4f9cf9" stroke="#4f9cf9" stroke-width="1"/>
+  <text x="48" y="84" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="17" fill="#4f9cf9" text-anchor="start">MULTITOOL SKILL</text>
+  <text x="48" y="172" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="76" font-weight="700" fill="#e6edf3" text-anchor="start"><tspan x="48"><tspan fill="#4f9cf9">c</tspan>sharp-code-review</tspan></text>
+  <text x="48" y="242" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="30" font-weight="700" fill="#e6edf3" text-anchor="start">Roslyn analyzer pipeline for C#: StyleCop, Roslynator, SonarAnalyzer, dotnet format</text>
+  <rect x="48" y="268" width="123" height="36" rx="18" fill="#141d29" stroke="#2a3848" stroke-width="1"/>
+  <text x="66" y="292" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="18" fill="#96a4b2" text-anchor="start">MIT license</text>
+  <rect x="183" y="268" width="160" height="36" rx="18" fill="#141d29" stroke="#2a3848" stroke-width="1"/>
+  <text x="201" y="292" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="18" fill="#96a4b2" text-anchor="start">7 pipeline steps</text>
+  <rect x="355" y="268" width="183" height="36" rx="18" fill="#141d29" stroke="#2a3848" stroke-width="1"/>
+  <text x="373" y="292" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="18" fill="#96a4b2" text-anchor="start">3 pinned analyzers</text>
+  <rect x="550" y="268" width="226" height="36" rx="18" fill="#141d29" stroke="#2a3848" stroke-width="1"/>
+  <text x="568" y="292" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="18" fill="#96a4b2" text-anchor="start">0 runtime dependencies</text>
+  <rect x="48" y="316" width="1184" height="254" rx="16" fill="#0a1018" stroke="#22303f" stroke-width="1"/>
+  <circle cx="68" cy="338" r="6" fill="#ff5f56"/>
+  <circle cx="90" cy="338" r="6" fill="#ffbd2e"/>
+  <circle cx="112" cy="338" r="6" fill="#27c93f"/>
+  <line x1="48" y1="360" x2="1232" y2="360" stroke="#22303f" stroke-width="1"/>
+  <text x="144" y="343" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="15" fill="#96a4b2" text-anchor="start">csharp-code-review · github.com/paulmann/csharp-code-review</text>
+  <text x="76" y="386" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="17" fill="#e6edf3" text-anchor="start"><tspan fill="#4f9cf9">$ </tspan>multitool-node --skill csharp-code-review csharp-review.cjs &lt;path&gt;</text>
+  <text x="76" y="413" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="17" fill="#96a4b2" text-anchor="start">steps 7: restore, compiler gate, auto-fixes, security, reliability, format, tests</text>
+  <text x="76" y="440" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="17" fill="#96a4b2" text-anchor="start">report.md + report.json + diagnostics.md + auto-fixes.patch</text>
+  <text x="48" y="606" font-family="'Segoe UI', 'DejaVu Sans', sans-serif" font-size="19" font-weight="700" fill="#e6edf3" text-anchor="start">github.com/paulmann/csharp-code-review</text>
+</svg>
