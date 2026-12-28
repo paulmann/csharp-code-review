@@ -17,8 +17,8 @@ copy of the project; the original repository is not modified.
 Preferred (fixed version, no git history):
 
 ```bash
-curl -L -o csharp-code-review-1.0.0.zip \
-  https://github.com/paulmann/csharp-code-review/releases/download/v1.0.0/csharp-code-review-1.0.0.zip
+curl -L -o csharp-code-review-1.0.1.zip \
+  https://github.com/paulmann/csharp-code-review/releases/download/v1.0.1/csharp-code-review-1.0.1.zip
 ```
 
 Alternative (when tests and docs are needed):
@@ -33,14 +33,14 @@ Global MultiTool skill (all projects):
 
 ```bash
 mkdir -p ~/.config/gigatool/skills
-unzip -q csharp-code-review-1.0.0.zip -d ~/.config/gigatool/skills/
+unzip -q csharp-code-review-1.0.1.zip -d ~/.config/gigatool/skills/
 # → ~/.config/gigatool/skills/csharp-code-review/SKILL.md
 ```
 
 Windows (PowerShell 7):
 
 ```powershell
-Expand-Archive .\csharp-code-review-1.0.0.zip "$HOME\.config\gigatool\skills" -Force
+Expand-Archive .\csharp-code-review-1.0.1.zip "$HOME\.config\gigatool\skills" -Force
 ```
 
 Project-local skill: `<project>/.opencode/skills/csharp-code-review/` (same files).
@@ -61,8 +61,8 @@ SonarAnalyzer.CSharp 10.38.0.16364
 ```
 
 `--help` must exit 0 and mention `--in-place`, `--exclude-diagnostics`, `--suppress`,
-`--test-cmd`, `--dotnet`, `--out`. If any number differs, stop and report — do not continue
-with a partial install.
+`--test-cmd`, `--dotnet`, `--out`, `--warn-as-error`. If any number differs, stop and
+report — do not continue with a partial install.
 
 ## 5. Use non-interactively
 

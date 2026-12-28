@@ -6,7 +6,7 @@ MultiTool skill that runs a fixed Roslyn analyzer pipeline over a C# codebase �
 [![Release](https://img.shields.io/github/v/release/paulmann/csharp-code-review?label=release&sort=semver)](https://github.com/paulmann/csharp-code-review/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Skill checks](https://img.shields.io/badge/skill%20checks-54%20passing-brightgreen)](tests/check.cjs)
+[![Skill checks](https://img.shields.io/badge/skill%20checks-56%20passing-brightgreen)](tests/check.cjs)
 
 <img src="https://github.com/paulmann/csharp-code-review/raw/main/assets/social-preview.png" alt="csharp-code-review - Roslyn analyzer pipeline for C# projects" width="100%">
 
@@ -14,7 +14,7 @@ MultiTool skill that runs a fixed Roslyn analyzer pipeline over a C# codebase �
 
 C# linters run ad hoc produce noise: StyleCop fires on naming conventions a project never used, `dotnet format` rewrites the same files twice, and a security analysis runs on code that does not even compile. This skill pins one order — compiler first, auto-fixes second, semantic analyzers after them, formatting last, tests on the final code — so every next step sees clean code and the next run shows fewer findings.
 
-> **Documentation status.** Counts in this README were measured from the published tree on 2026-12-28 (version 1.0.0). Long guides live in the [Wiki](https://github.com/paulmann/csharp-code-review/wiki); analyzer details, risky auto-fixes and a worked real-project profile are in [`references/analyzers.md`](references/analyzers.md).
+> **Documentation status.** Counts in this README were measured from the published tree on 2026-12-28 (version 1.0.1). Long guides live in the [Wiki](https://github.com/paulmann/csharp-code-review/wiki); analyzer details, risky auto-fixes and worked real-project profiles are in [`references/analyzers.md`](references/analyzers.md) and [`references/conbat-profile.md`](references/conbat-profile.md).
 
 ---
 
@@ -47,7 +47,7 @@ C# linters run ad hoc produce noise: StyleCop fires on naming conventions a proj
 The skill runs seven steps in a fixed order and writes a review report:
 
 1. `dotnet restore`;
-2. `dotnet build --no-incremental -warnaserror -p:RunAnalyzers=false` — compiler diagnostics only (CSxxxx);
+2. `dotnet build --no-incremental -p:RunAnalyzers=false` — compiler gate by errors (CSxxxx); warnings go to the report, `--warn-as-error` makes them fatal;
 3. `dotnet format analyzers --no-restore --exclude-diagnostics S1172` — StyleCop and Roslynator auto-fixes;
 4. SARIF scan — SonarAnalyzer.CSharp security rules (vulnerabilities and security hotspots) plus .NET CA security rules;
 5. the same SARIF — .NET CA and SYSLIB reliability and performance rules;
@@ -58,7 +58,8 @@ Why this order: analyzers work on Roslyn's semantic model, so a non-compiling tr
 
 The skill is designed for real codebases, not greenfield projects:
 
-- it detects project conventions (underscore fields, no `this.`, file-scoped namespaces, multiple types per file, documentation disabled) and suppresses the conflicting StyleCop rules in the working copy;
+- it detects project conventions (underscore fields, legacy lower-case members, file-scoped namespaces, multiple types per file, documentation disabled) and suppresses the conflicting StyleCop rules in the working copy; after the first SARIF scan a defensive net suppresses naming rules actually found (`SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`, `SA1315`);
+- it finds a nested solution or project when there is no `.sln` in the root (nested test projects are preferred) and runs `dotnet format` per project in the copy;
 - it excludes `S1172` from auto-fixes by default: its FixAll removes a parameter declaration but leaves callers untouched (`CS1501`), verified on a real project;
 - after auto-fixes it re-runs the compiler gate and rolls the fixes back if the build breaks;
 - by default it works in a temporary copy — the repository stays untouched; `--in-place` is opt-in.
@@ -68,7 +69,7 @@ The skill is designed for real codebases, not greenfield projects:
 | Step | Command | Purpose |
 |---|---|---|
 | 1. Restore | `dotnet restore` | dependencies for build and analyzers |
-| 2. Compiler gate | `dotnet build --no-incremental -warnaserror -p:RunAnalyzers=false` | only CSxxxx compiler diagnostics |
+| 2. Compiler gate | `dotnet build --no-incremental -p:RunAnalyzers=false` | CSxxxx compiler errors stop the pipeline; warnings are reported (`--warn-as-error` makes them fatal) |
 | 3. Auto-fixes | `dotnet format analyzers --no-restore --exclude-diagnostics S1172` | StyleCop/Roslynator mechanical fixes |
 | 4. Security | SARIF from `dotnet build -p:CSharpReviewSarifDir=...` | SonarAnalyzer.CSharp + CA security rules |
 | 5. Reliability and performance | the same SARIF | CAxxxx and SYSLIB rules |
@@ -91,7 +92,8 @@ The skill is designed for real codebases, not greenfield projects:
 |---|---|
 | Analyzers | StyleCop.Analyzers 1.3.180, Roslynator.Analyzers 5.1.1, SonarAnalyzer.CSharp 10.38.0.16364, .NET CA/SYSLIB (SDK) |
 | Auto-fixes | `dotnet format analyzers`, with known-broken FixAll rules excluded (`S1172` by default) |
-| Convention detection | `.editorconfig` overrides in the working copy (`SA1101`, `SA1309`, `SA1633`, `SA1200`, `SA1402`, `SA1649`, `SA0001`, `SA1600`-`SA1651`) |
+| Convention detection | `.editorconfig` overrides in the working copy (`SA1101`, `SA1309`, `SA1633`, `SA1200`, `SA1402`, `SA1649`, `SA0001`, `SA1600`-`SA1651`); naming rules `SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`, `SA1315` are suppressed by heuristic and by a defensive net after the first SARIF scan |
+| Project discovery | nested `.slnx`/`.sln`/`.csproj` up to 5 levels deep when the root has none; a test project is preferred; `dotnet format` runs per referenced project |
 | Rollback | snapshot before fixes; compiler gate re-run; rollback on failure |
 | Reports | `csharp-review-report.md`, `csharp-review-report.json`, `diagnostics.md`, `auto-fixes.patch` |
 | Modes | copy by default, `--in-place` opt-in, `--no-autofix`, `--skip-tests` |
@@ -100,15 +102,15 @@ The skill is designed for real codebases, not greenfield projects:
 
 ## By the numbers
 
-Measured from the published tree on 2026-12-28 (version 1.0.0):
+Measured from the published tree on 2026-12-28 (version 1.0.1):
 
 | Surface | Count | Measured from |
 |---|---|---|
-| Skill files | 3 | `SKILL.md`, `helpers/csharp-review.cjs`, `references/analyzers.md` |
-| Helper lines | 1397 | `helpers/csharp-review.cjs` |
+| Skill files | 4 | `SKILL.md`, `helpers/csharp-review.cjs`, `references/analyzers.md`, `references/conbat-profile.md` |
+| Helper lines | 1446 | `helpers/csharp-review.cjs` |
 | Pipeline steps | 7 | `SKILL.md` |
 | Pinned analyzer packages | 3 | `ANALYZERS` in helper, `--version` |
-| Skill checks | 54 | `node tests/check.cjs` |
+| Skill checks | 56 | `node tests/check.cjs` |
 | Runtime dependencies | 0 | `require()` calls in helper (Node built-ins only) |
 | Wiki pages | 4 | `wiki/wiki.json` |
 
@@ -132,7 +134,8 @@ flowchart LR
 | `SKILL.md` | MultiTool skill description, order rationale, configuration rules |
 | `helpers/csharp-review.cjs` | pipeline orchestrator (Node built-ins only) |
 | `references/analyzers.md` | package versions, rule families, risky auto-fixes, worked profile, CI example |
-| `tests/check.cjs` | static checks of the skill tree (54 checks) |
+| `references/conbat-profile.md` | second worked profile: a solution-less WinForms tree with legacy names |
+| `tests/check.cjs` | static checks of the skill tree (56 checks) |
 | `tests/fixture/` + `tests/check-smoke.cjs` | small .NET 10 project and report assertions for the CI smoke job |
 
 ## Installation
@@ -143,7 +146,7 @@ Quick start — global skill:
 
 ```bash
 mkdir -p ~/.config/gigatool/skills
-unzip -q csharp-code-review-1.0.0.zip -d ~/.config/gigatool/skills/
+unzip -q csharp-code-review-1.0.1.zip -d ~/.config/gigatool/skills/
 # → ~/.config/gigatool/skills/csharp-code-review/SKILL.md
 ```
 
@@ -157,7 +160,7 @@ cp -r csharp-code-review ~/.config/gigatool/skills/csharp-code-review
 Windows (PowerShell 7):
 
 ```powershell
-Expand-Archive .\csharp-code-review-1.0.0.zip "$HOME\.config\gigatool\skills" -Force
+Expand-Archive .\csharp-code-review-1.0.1.zip "$HOME\.config\gigatool\skills" -Force
 ```
 
 Per-project skill: copy the same folder to `<project>/.opencode/skills/csharp-code-review/`.
@@ -194,6 +197,7 @@ Read `csharp-review-report.md` first: it lists the step table, the summary and t
 | `--exclude-diagnostics <ids>` | `S1172` | rules excluded from auto-fixes |
 | `--suppress <ids>` | empty | rules suppressed in the working copy via `.editorconfig` |
 | `--no-detect-style` | off | disable automatic convention suppression |
+| `--warn-as-error` | off | treat compiler warnings as errors at the gate (default: errors only) |
 | `--analysis-mode <m>` | project value | .NET CA analysis mode (`Default`, `Recommended`, `All`) |
 | `--test-cmd <cmd>` | detected | custom test command run in the project directory |
 | `--skip-tests` | off | skip step 7 |
@@ -206,7 +210,7 @@ Read `csharp-review-report.md` first: it lists the step table, the summary and t
 csharp-review — pipeline (Roslyn / StyleCop / Roslynator / SonarAnalyzer / dotnet format)
   multitool-node --skill csharp-code-review csharp-review.cjs <path> [options]
   --help, --version, --out, --configuration, --dotnet, --in-place, --keep-copy,
-  --no-autofix, --exclude-diagnostics, --suppress, --no-detect-style,
+  --no-autofix, --exclude-diagnostics, --suppress, --no-detect-style, --warn-as-error,
   --analysis-mode, --test-cmd, --skip-tests, --timeout-min, --json
 ```
 
@@ -216,7 +220,7 @@ Exit codes: `0` pipeline completed (findings remain in the report); `1` restore,
 
 | Situation | Behaviour |
 |---|---|
-| Compiler gate fails | pipeline stops after step 2 and reports compiler errors |
+| Compiler gate fails | pipeline stops after step 2 and reports compiler errors; CS warnings are listed separately and do not block the run |
 | Auto-fixes break the build | fixes are restored from the snapshot; retried once without `S1172`; otherwise rolled back and reported |
 | Tests fail after auto-fixes | exit `1`; the report names the failure and points to `auto-fixes.patch` |
 | SDK pinned in `global.json` is missing | exit `2` with the list of visible SDKs and a hint to pass `--dotnet` |
@@ -250,6 +254,7 @@ Limits: diagnostics counts can vary slightly between runs because `dotnet format
 | [Wiki](https://github.com/paulmann/csharp-code-review/wiki) | pipeline, configuration, worked example, troubleshooting |
 | [`SKILL.md`](SKILL.md) | the skill contract used by MultiTool |
 | [`references/analyzers.md`](references/analyzers.md) | package versions, rule families, risky auto-fixes, CI example |
+| [`references/conbat-profile.md`](references/conbat-profile.md) | worked profile: nested projects without a root solution, legacy naming rules |
 | [`AGENTS.md`](AGENTS.md) | agent protocol: download, install, verify, use non-interactively |
 | [`CHANGELOG.md`](CHANGELOG.md) | release history |
 

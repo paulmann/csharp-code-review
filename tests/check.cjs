@@ -41,7 +41,7 @@ function runHelper(args) {
 const required = [
   'SKILL.md', 'README.md', 'README.ru.md', 'LICENSE', 'CHANGELOG.md', 'AGENTS.md',
   'SECURITY.md', 'CONTRIBUTING.md', '.gitattributes', '.gitignore',
-  'helpers/csharp-review.cjs', 'references/analyzers.md',
+  'helpers/csharp-review.cjs', 'references/analyzers.md', 'references/conbat-profile.md',
   'tests/fixture/Fixture.csproj', 'tests/fixture/Sample.cs',
 ];
 for (const f of required) check('exists: ' + f, fs.existsSync(path.join(root, f)));
@@ -73,7 +73,7 @@ check('--version prints exactly 3 lines', verLines.length === 3, verLines.length
 const help = runHelper(['--help']);
 check('--help exits 0', help.status === 0, (help.stderr || '').trim());
 const helpText = help.stdout || '';
-for (const opt of ['--in-place', '--exclude-diagnostics', '--suppress', '--test-cmd', '--dotnet', '--out', '--no-autofix', '--analysis-mode']) {
+for (const opt of ['--in-place', '--exclude-diagnostics', '--suppress', '--test-cmd', '--dotnet', '--out', '--no-autofix', '--analysis-mode', '--warn-as-error']) {
   check('--help documents ' + opt, helpText.includes(opt));
 }
 
@@ -89,8 +89,9 @@ check('CHANGELOG has [Unreleased]', /^## \[Unreleased\]/m.test(cl));
 check('CHANGELOG has dated [1.0.0]', /^## \[1\.0\.0\] - 2026-12-28$/m.test(cl));
 check('CHANGELOG has Added and Fixed sections', /### Added/.test(cl) && /### Fixed/.test(cl));
 check('CHANGELOG has comparison links',
-  /\[Unreleased\]: https:\/\/github\.com\/paulmann\/csharp-code-review\/compare\/v1\.0\.0\.\.\.HEAD/.test(cl) &&
-  /\[1\.0\.0\]: https:\/\/github\.com\/paulmann\/csharp-code-review\/releases\/tag\/v1\.0\.0/.test(cl));
+  /\[Unreleased\]: https:\/\/github\.com\/paulmann\/csharp-code-review\/compare\/v1\.0\.1\.\.\.HEAD/.test(cl) &&
+  /\[1\.0\.0\]: https:\/\/github\.com\/paulmann\/csharp-code-review\/releases\/tag\/v1\.0\.0/.test(cl) &&
+  /\[1\.0\.1\]: https:\/\/github\.com\/paulmann\/csharp-code-review\/releases\/tag\/v1\.0\.1/.test(cl));
 
 // 8. License
 check('LICENSE is MIT', /MIT License/.test(read('LICENSE')));

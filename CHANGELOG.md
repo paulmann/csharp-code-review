@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
+### Added
+
+- Defensive naming-rule net: after the first SARIF scan the helper suppresses the naming rules actually found (`SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`, `SA1315`) in the working copy, re-scans the baseline and only then runs auto-fixes. Naming auto-fixes rename members and break callers, named arguments and reflection on legacy code.
+- Heuristic detection of legacy naming conventions: fields with a leading underscore, underscore-containing fields, lower-case members, mixed-case fields (`SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`).
+- Finding a nested solution or project when the root has no `.sln`/`.slnx` (up to five levels; a test project is preferred), and running `dotnet format` per referenced project in the copy.
+- `--warn-as-error` opt-in flag; the compiler gate now fails on compiler errors only, CS warnings are listed in the report.
+- Reference `references/conbat-profile.md`: a worked profile of a solution-less WinForms tree with legacy names, including the defects found and the remaining categories.
+- `autofix.compileErrors` in the JSON report: up to 100 compiler errors produced by auto-fixes before the rollback.
+
+### Changed
+
+- `diagnostics.md` now lists every remaining diagnostic instead of up to eight examples per rule.
+- Scratch paths are resolved with `realpath` and passed to `dotnet format` as relative targets, fixing a silent no-op on Windows short paths (`MVD~1.AMD`).
+
+### Fixed
+
+- Naming-rule auto-fixes breaking multi-project builds (`CS1061`) and named arguments (`CS1739`); the defensive net now suppresses those rules before fixes run.
+- `dotnet format analyzers` applied to a single project left referenced projects unfixed; it now runs for every project in the copy.
+
 ## [1.0.0] - 2026-12-28
 
 ### Added
@@ -23,5 +44,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Markdown report rendering failed when a group section was rendered without options.
 - `.git` file inside a git worktree was reported as an added file after an in-place run.
 
-[Unreleased]: https://github.com/paulmann/csharp-code-review/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/paulmann/csharp-code-review/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/paulmann/csharp-code-review/releases/tag/v1.0.1
 [1.0.0]: https://github.com/paulmann/csharp-code-review/releases/tag/v1.0.0

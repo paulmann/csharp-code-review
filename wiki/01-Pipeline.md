@@ -6,7 +6,7 @@ previous one, so the count of findings goes down from run to run.
 | # | Step | Command | Purpose |
 |---|---|---|---|
 | 1 | Restore | `dotnet restore` | dependencies for build and analyzers |
-| 2 | Compiler gate | `dotnet build --no-incremental -warnaserror -p:RunAnalyzers=false` | only CSxxxx compiler diagnostics |
+| 2 | Compiler gate | `dotnet build --no-incremental -p:RunAnalyzers=false` | CSxxxx compiler errors stop the pipeline; warnings are reported (`--warn-as-error` makes them fatal) |
 | 3 | Auto-fixes | `dotnet format analyzers --no-restore --exclude-diagnostics S1172` | StyleCop/Roslynator mechanical fixes |
 | 4 | Security | SARIF from `dotnet build -p:CSharpReviewSarifDir=...` | SonarAnalyzer.CSharp + CA security rules |
 | 5 | Reliability and performance | the same SARIF | CAxxxx and SYSLIB rules |
@@ -16,8 +16,9 @@ previous one, so the count of findings goes down from run to run.
 ## Why this order
 
 - Analyzers work on Roslyn's semantic model; until the compiler gate is green, analysis is
-  meaningless. `RunAnalyzers=false` keeps step 2 free of style warnings so `-warnaserror`
-  speaks about compiler diagnostics only.
+  meaningless. `RunAnalyzers=false` keeps step 2 free of style warnings; the gate fails on
+  compiler errors only, warnings are listed in the report, and `--warn-as-error` turns them
+  into failures when a project wants that.
 - Auto-fixes go before the semantic scans: StyleCop and Roslynator remove naming, layout and
   simplification noise, which would otherwise reappear as duplicates in steps 4 and 5.
 - Security and reliability findings need human review and a stable, renamed codebase.
@@ -29,9 +30,16 @@ previous one, so the count of findings goes down from run to run.
 
 - **Convention detection** — before step 1 the helper samples up to 400 `.cs` files and
   suppresses StyleCop rules that contradict the project style in the working copy:
-  `SA1101` (no `this.`), `SA1309` (underscore fields), `SA1633` (no file headers),
-  `SA1200` (file-scoped namespaces), `SA1402`/`SA1649` (multiple types per file),
-  `SA0001` + `SA1600`-`SA1651` (XML documentation disabled).
+  `SA1101` (no `this.`), `SA1309` (underscore fields), `SA1300`/`SA1306`/`SA1307`/`SA1310`
+  (legacy lower-case or mixed-case names), `SA1633` (no file headers), `SA1200` (file-scoped
+  namespaces), `SA1402`/`SA1649` (multiple types per file), `SA0001` + `SA1600`-`SA1651`
+  (XML documentation disabled). After the first SARIF scan a defensive net also suppresses any
+  naming rule actually found (`SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`,
+  `SA1315`): their auto-fixes rename members and break callers, named arguments and reflection.
+- **Project discovery** — when the root has no `.sln`/`.slnx`, the helper searches nested
+  solutions and projects up to five levels deep (preferring a test project, which builds the
+  main one through `ProjectReference`). `dotnet format` runs per referenced project in the copy,
+  because formatting a single project does not touch the projects it references.
 - **Safe auto-fixes** — `S1172` is excluded by default: its FixAll removes the parameter from
   the declaration but leaves call sites untouched, which breaks the build with `CS1501`.
 - **Compiler gate after fixes** — if the build breaks, the helper restores the snapshot,

@@ -13,7 +13,7 @@
 
 Запуск линтеров по отдельности даёт шум: StyleCop ругается на конвенции, которых в проекте не было, `dotnet format` переписывает одни и те же файлы дважды, а анализ безопасности идёт по коду, который даже не компилируется. Навык фиксирует один порядок — компилятор первым, автофиксы вторыми, семантические анализаторы после них, форматирование последним, тесты на финальном коде, — поэтому каждый следующий шаг видит чистый код, а повторный прогон показывает меньше замечаний.
 
-> **Статус документации.** Числа в этом README измерены по опубликованному дереву 2026-12-28 (версия 1.0.0). Подробные руководства — в [Wiki](https://github.com/paulmann/csharp-code-review/wiki); детали анализаторов, опасные автофиксы и разобранный профиль реального проекта — в [`references/analyzers.md`](references/analyzers.md).
+> **Статус документации.** Числа в этом README измерены по опубликованному дереву 2026-12-28 (версия 1.0.1). Подробные руководства — в [Wiki](https://github.com/paulmann/csharp-code-review/wiki); детали анализаторов, опасные автофиксы и разобранные профили реальных проектов — в [`references/analyzers.md`](references/analyzers.md) и [`references/conbat-profile.md`](references/conbat-profile.md).
 
 ## Содержание
 
@@ -41,7 +41,7 @@
 Порядок шагов жёсткий:
 
 1. `dotnet restore`;
-2. `dotnet build --no-incremental -warnaserror -p:RunAnalyzers=false` — только ошибки компилятора (CSxxxx);
+2. `dotnet build --no-incremental -p:RunAnalyzers=false` — гейт по ошибкам компилятора (CSxxxx); предупреждения попадают в отчёт, `--warn-as-error` делает их фатальными;
 3. `dotnet format analyzers --no-restore --exclude-diagnostics S1172` — автофиксы StyleCop и Roslynator;
 4. SARIF-скан — безопасность: SonarAnalyzer.CSharp и правила безопасности .NET CA;
 5. тот же SARIF — надёжность и производительность: .NET CA и SYSLIB;
@@ -50,14 +50,14 @@
 
 Анализаторы работают поверх семантической модели Roslyn, поэтому без проходящей сборки они бесполезны. Автофиксы убирают механический слой до семантических проверок. Безопасность и надёжность разбираются вручную на уже переименованном коде. Форматирование идёт последним, иначе автофиксы заставят форматировать файлы повторно.
 
-Навык рассчитан на реальные проекты: сам определяет конвенции (поля с `_`, без `this.`, file-scoped namespace, несколько типов в файле, отключённая XML-документация) и подавляет конфликтующие правила StyleCop в рабочей копии; исключает `S1172` из автофиксов (его FixAll ломает вызовы — `CS1501`); после автофиксов повторно гоняет компиляторный гейт и откатывает правки при поломке; по умолчанию работает во временной копии.
+Навык рассчитан на реальные проекты: сам определяет конвенции (поля с `_`, legacy-имена со строчной буквы, file-scoped namespace, несколько типов в файле, отключённая XML-документация) и подавляет конфликтующие правила StyleCop в рабочей копии; после первого SARIF-скана защитная сетка подавляет реально найденные naming-правила (`SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`, `SA1315`); находит вложенное решение или проект без `.sln` в корне (предпочитая тестовый) и запускает `dotnet format` по каждому проекту копии; исключает `S1172` из автофиксов (его FixAll ломает вызовы — `CS1501`); после автофиксов повторно гоняет компиляторный гейт и откатывает правки при поломке; по умолчанию работает во временной копии.
 
 ## Конвейер
 
 | Шаг | Команда | Назначение |
 |---|---|---|
 | 1. Restore | `dotnet restore` | зависимости для сборки и анализаторов |
-| 2. Компилятор | `dotnet build --no-incremental -warnaserror -p:RunAnalyzers=false` | только CSxxxx |
+| 2. Компилятор | `dotnet build --no-incremental -p:RunAnalyzers=false` | ошибки CSxxxx останавливают конвейер; предупреждения — в отчёт (`--warn-as-error` — фатально) |
 | 3. Автофиксы | `dotnet format analyzers --no-restore --exclude-diagnostics S1172` | StyleCop/Roslynator |
 | 4. Безопасность | SARIF из `dotnet build -p:CSharpReviewSarifDir=...` | SonarAnalyzer.CSharp + CA |
 | 5. Надёжность и производительность | тот же SARIF | CAxxxx и SYSLIB |
@@ -70,7 +70,8 @@
 |---|---|
 | Анализаторы | StyleCop.Analyzers 1.3.180, Roslynator.Analyzers 5.1.1, SonarAnalyzer.CSharp 10.38.0.16364, .NET CA/SYSLIB (SDK) |
 | Автофиксы | `dotnet format analyzers`, опасные FixAll исключены (`S1172` по умолчанию) |
-| Конвенции | `.editorconfig`-подавления в рабочей копии (`SA1101`, `SA1309`, `SA1633`, `SA1200`, `SA1402`, `SA1649`, `SA0001`, `SA1600`-`SA1651`) |
+| Конвенции | `.editorconfig`-подавления в рабочей копии (`SA1101`, `SA1309`, `SA1633`, `SA1200`, `SA1402`, `SA1649`, `SA0001`, `SA1600`-`SA1651`); naming-правила `SA1300`, `SA1306`, `SA1307`, `SA1309`, `SA1310`, `SA1313`, `SA1315` — по эвристике и защитной сеткой после первого SARIF-скана |
+| Поиск проектов | вложенные `.slnx`/`.sln`/`.csproj` до 5 уровней, если в корне решения нет; предпочитается тестовый проект; `dotnet format` идёт по каждому проекту из `ProjectReference` |
 | Откат | снимок до правок, повторный компиляторный гейт, откат при поломке |
 | Отчёты | `csharp-review-report.md`, `csharp-review-report.json`, `diagnostics.md`, `auto-fixes.patch` |
 | Режимы | копия по умолчанию, `--in-place`, `--no-autofix`, `--skip-tests` |
@@ -79,15 +80,15 @@
 
 ## В числах
 
-Измерено по дереву 2026-12-28 (версия 1.0.0):
+Измерено по дереву 2026-12-28 (версия 1.0.1):
 
 | Поверхность | Число | Откуда измерено |
 |---|---|---|
-| Файлы навыка | 3 | `SKILL.md`, `helpers/csharp-review.cjs`, `references/analyzers.md` |
-| Строк в helper | 1397 | `helpers/csharp-review.cjs` |
+| Файлы навыка | 4 | `SKILL.md`, `helpers/csharp-review.cjs`, `references/analyzers.md`, `references/conbat-profile.md` |
+| Строк в helper | 1446 | `helpers/csharp-review.cjs` |
 | Шагов конвейера | 7 | `SKILL.md` |
 | Закреплённых пакетов анализаторов | 3 | `ANALYZERS` в helper, `--version` |
-| Проверок навыка | 54 | `node tests/check.cjs` |
+| Проверок навыка | 56 | `node tests/check.cjs` |
 | Runtime-зависимостей | 0 | `require()` в helper (только встроенные модули Node) |
 | Wiki-страниц | 4 | `wiki/wiki.json` |
 
@@ -111,7 +112,8 @@ flowchart LR
 | `SKILL.md` | контракт навыка для MultiTool |
 | `helpers/csharp-review.cjs` | оркестратор конвейера (только Node built-ins) |
 | `references/analyzers.md` | версии пакетов, семейства правил, опасные автофиксы, пример CI |
-| `tests/check.cjs` | статические проверки дерева (54 проверки) |
+| `references/conbat-profile.md` | второй разобранный профиль: WinForms-дерево без `.sln` и с legacy-именами |
+| `tests/check.cjs` | статические проверки дерева (56 проверок) |
 | `tests/fixture/` + `tests/check-smoke.cjs` | мини-проект .NET 10 и проверка отчёта в CI |
 
 ## Установка
@@ -122,7 +124,7 @@ flowchart LR
 
 ```bash
 mkdir -p ~/.config/gigatool/skills
-unzip -q csharp-code-review-1.0.0.zip -d ~/.config/gigatool/skills/
+unzip -q csharp-code-review-1.0.1.zip -d ~/.config/gigatool/skills/
 # → ~/.config/gigatool/skills/csharp-code-review/SKILL.md
 ```
 
@@ -136,7 +138,7 @@ cp -r csharp-code-review ~/.config/gigatool/skills/csharp-code-review
 Windows (PowerShell 7):
 
 ```powershell
-Expand-Archive .\csharp-code-review-1.0.0.zip "$HOME\.config\gigatool\skills" -Force
+Expand-Archive .\csharp-code-review-1.0.1.zip "$HOME\.config\gigatool\skills" -Force
 ```
 
 На проект: скопировать ту же папку в `<project>/.opencode/skills/csharp-code-review/`. Удаление: убрать папку навыка.
@@ -172,6 +174,7 @@ multitool-node --skill csharp-code-review csharp-review.cjs /path/to/repo --in-p
 | `--exclude-diagnostics <ids>` | `S1172` | исключить правила из автофиксов |
 | `--suppress <ids>` | пусто | подавить правила через `.editorconfig` рабочей копии |
 | `--no-detect-style` | выкл. | отключить автоподавление конвенций |
+| `--warn-as-error` | выкл. | считать предупреждения компилятора ошибками на гейте (по умолчанию — только ошибки) |
 | `--analysis-mode <m>` | значение проекта | режим .NET CA (`Default`, `Recommended`, `All`) |
 | `--test-cmd <cmd>` | определяется | своя команда тестов в каталоге проекта |
 | `--skip-tests` | выкл. | пропустить шаг 7 |
@@ -191,7 +194,7 @@ csharp-review — конвейер (Roslyn / StyleCop / Roslynator / SonarAnalyz
 
 | Ситуация | Поведение |
 |---|---|
-| Компиляторный гейт не прошёл | остановка после шага 2, ошибки компилятора в отчёте |
+| Компиляторный гейт не прошёл | остановка после шага 2, ошибки компилятора в отчёте; предупреждения CS идут отдельным списком и не блокируют прогон |
 | Автофиксы сломали сборку | откат из снимка; одна повторная попытка без `S1172`; иначе полный откат и пометка в отчёте |
 | Тесты упали после автофиксов | код возврата `1`, причина в отчёте, ссылка на `auto-fixes.patch` |
 | SDK из `global.json` не найден | код возврата `2`, список видимых SDK и подсказка `--dotnet` |
@@ -225,6 +228,7 @@ csharp-review — конвейер (Roslyn / StyleCop / Roslynator / SonarAnalyz
 | [Wiki](https://github.com/paulmann/csharp-code-review/wiki) | конвейер, настройка, разобранный пример, диагностика проблем |
 | [`SKILL.md`](SKILL.md) | контракт навыка для MultiTool |
 | [`references/analyzers.md`](references/analyzers.md) | версии, семейства правил, опасные автофиксы, CI |
+| [`references/conbat-profile.md`](references/conbat-profile.md) | разобранный профиль: вложенные проекты без корневого `.sln`, legacy-имена |
 | [`AGENTS.md`](AGENTS.md) | протокол для агентов: скачать, установить, проверить |
 | [`CHANGELOG.md`](CHANGELOG.md) | история версий |
 

@@ -6,7 +6,8 @@
 |---|---|---|
 | `Нужен .NET SDK X (из global.json)` | pinned SDK is not on PATH | pass `--dotnet <exe>` or set `CSHARP_REVIEW_DOTNET` |
 | `error NU1008` | Central Package Management conflict | the helper writes `PackageVersion`; check `Directory.Packages.props` |
-| `CS1501`/`CS0246` after step 3 | an auto-fix removed or renamed a member | the helper restores the snapshot; exclude the rule via `--exclude-diagnostics` |
+| `CS1501`/`CS0246`/`CS1739` after step 3 | an auto-fix removed or renamed a member or parameter | the helper restores the snapshot; exclude the rule via `--exclude-diagnostics`; naming rules are suppressed by the defensive net |
+| compiler warnings do not stop the pipeline | the gate fails on errors only by design | read them in the report section; pass `--warn-as-error` for a strict gate |
 | tests fail after auto-fixes | a fix changed behaviour (rename, reflection) | rerun with `--no-autofix` or exclude the rule; inspect `auto-fixes.patch` |
 | `dotnet format whitespace` exit 2 | whitespace differences exist | the helper applies formatting and verifies again; manually run `dotnet format whitespace` |
 | `Unable to fix SA1601. Code fix ... doesn't support Fix All` | StyleCop limitation | the rule stays a manual finding |
@@ -54,7 +55,7 @@ FixAll in a nondeterministic order.
 - name: Restore
   run: dotnet restore
 - name: Build (compiler errors)
-  run: dotnet build --no-restore --no-incremental -warnaserror -p:RunAnalyzers=false
+  run: dotnet build --no-restore --no-incremental -p:RunAnalyzers=false
 - name: Auto-fix style analyzers
   run: dotnet format analyzers --no-restore --exclude-diagnostics S1172
 - name: Security scan

@@ -29,7 +29,8 @@ does not modify the repository; pass `--in-place` only on an explicit request.
 | `SKILL.md` | skill contract: order rationale, configuration rules, traps |
 | `helpers/csharp-review.cjs` | pipeline orchestrator, Node built-ins only |
 | `references/analyzers.md` | package versions, rule families, risky auto-fixes, CI example |
-| `tests/check.cjs` | 54 static checks of the skill tree |
+| `references/conbat-profile.md` | worked profile: nested projects without a root solution, legacy naming rules |
+| `tests/check.cjs` | 56 static checks of the skill tree |
 | `tests/fixture/` | small .NET 10 project for the CI smoke job |
 
 ## Links

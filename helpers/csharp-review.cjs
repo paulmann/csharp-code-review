@@ -563,6 +563,7 @@ function detectStyleConventions(workDir) {
   );
   const limit = Math.min(csFiles.length, 400);
   let scanned = 0, thisCount = 0, filesWithThis = 0, underFields = 0, plainFields = 0;
+  let lowerFields = 0, upperFields = 0, underscoreFields = 0, lowerMembers = 0;
   let headers = 0, fileScopedNs = 0, multiTypeFiles = 0;
 
   for (let idx = 0; idx < limit; idx++) {
@@ -574,10 +575,19 @@ function detectStyleConventions(workDir) {
     thisCount += tc;
     if (tc > 0) filesWithThis++;
 
-    const fieldRe = /^[ \t]*(?:private|protected|internal)\s+(?:(?:static|readonly|volatile|new)\s+)*(?:[\w<>\[\],.?]+\s+)+([_A-Za-z]\w*)\s*(?:=(?![=>])|;)/gm;
+    const fieldRe = /^[ \t]*(?:public|private|protected|internal)\s+(?:(?:static|readonly|volatile|const|new)\s+)*(?:[\w<>\[\],.?]+\s+)+([_A-Za-z]\w*)\s*(?:=(?![=>])|;)/gm;
     let m;
     while ((m = fieldRe.exec(body))) {
-      if (m[1].startsWith('_')) underFields++; else plainFields++;
+      const name = m[1];
+      if (name.startsWith('_')) underFields++; else plainFields++;
+      if (/^[a-z]/.test(name)) lowerFields++; else upperFields++;
+      if (name.includes('_')) underscoreFields++;
+    }
+
+    // Методы и свойства со строчной буквы: легаси-имена вроде connect()/myProperty.
+    const memberRe = /^[ \t]*(?:public|private|protected|internal)\s+(?:(?:static|virtual|override|async|sealed|new|extern|unsafe|partial|abstract)\s+)*(?:[\w<>\[\],.?]+\s+)+([a-z]\w*)\s*(?:\(|\{|=>)/gm;
+    while ((m = memberRe.exec(body))) {
+      lowerMembers++;
     }
 
     const head = body.slice(0, 500);
@@ -593,8 +603,17 @@ function detectStyleConventions(workDir) {
   if (scanned >= 5 && filesWithThis / scanned < 0.15) {
     found.push({ ids: ['SA1101'], reason: `this. почти не используется (${filesWithThis} из ${scanned} файлов)` });
   }
-  if (underFields >= 15 && underFields > plainFields * 2) {
-    found.push({ ids: ['SA1309'], reason: `приватные поля с _: ${underFields}, без _: ${plainFields}` });
+  if (underFields > 0) {
+    found.push({ ids: ['SA1309'], reason: `поля с ведущим _: ${underFields} (переименование ломает reflection)` });
+  }
+  if (underscoreFields >= 5) {
+    found.push({ ids: ['SA1310'], reason: `полей с подчёркиванием: ${underscoreFields}` });
+  }
+  if (lowerMembers >= 5) {
+    found.push({ ids: ['SA1300'], reason: `элементы со строчной буквы: ${lowerMembers}` });
+  }
+  if (lowerFields >= 5 && upperFields >= 5) {
+    found.push({ ids: ['SA1306', 'SA1307'], reason: `смешанный регистр полей: lower=${lowerFields}, upper=${upperFields}` });
   }
   if (scanned >= 5 && headers / scanned < 0.15) {
     found.push({ ids: ['SA1633'], reason: `файловых заголовков почти нет (${headers} из ${scanned})` });
@@ -1180,6 +1199,30 @@ function main() {
         path.join(scratchRoot, 'sarif-before'), timeoutMin);
       let beforeDiags = parseSarifDir(beforeScan.sarifDir, workDir);
       let beforeCount = beforeDiags.length;
+      if (!opts.noAutofix && !opts.noDetectStyle) {
+        // Защитная сетка: правила именования StyleCop переименовывают члены, а их
+        // автофиксы не обновляют вызовы из других проектов, named arguments и reflection.
+        // Если такие диагностики реально есть в проекте, подавляем их в рабочей копии
+        // и переснимаем базу до запуска автофиксов.
+        const riskyNaming = new Set(['SA1300', 'SA1306', 'SA1307', 'SA1309', 'SA1310', 'SA1313', 'SA1315']);
+        const known = new Set([...autoIds, ...addedSuppressions, ...opts.suppress]);
+        const present = Array.from(new Set(beforeDiags.map((d) => d.ruleId).filter((id) => riskyNaming.has(id))));
+        const extra = present.filter((id) => !known.has(id));
+        if (extra.length) {
+          const added = applySuppressions(workDir, extra);
+          if (added.length) {
+            report.suppressed.auto.push({
+              ids: added,
+              reason: 'правила именования найдены анализатором: автофиксы переименовывают члены и ломают вызовы/reflection',
+            });
+            log(`Дополнительное автоподавление по результатам сканирования: ${added.join(', ')}`);
+            const rescan = scanBuild(dotnet.exe, workTargetRel, opts.configuration, env, workDir,
+              path.join(scratchRoot, 'sarif-before'), timeoutMin);
+            beforeDiags = parseSarifDir(rescan.sarifDir, workDir);
+            beforeCount = beforeDiags.length;
+          }
+        }
+      }
       let afterDiags = null;
       let autofixState = {
         enabled: !opts.noAutofix,
@@ -1220,6 +1263,8 @@ function main() {
         let g2 = compilerGate(dotnet.exe, workTargetRel, opts.configuration, env, workDir, timeoutMin, opts.warnAsError);
         if (!g2.ok) {
           log(`      автофиксы сломали сборку (${g2.errors.length} ошибок) — откат...`);
+          for (const e of g2.errors.slice(0, 12)) log(`        ${e.file}:${e.line}:${e.col} ${e.code}: ${e.message}`);
+          autofixState.compileErrors = g2.errors.slice(0, 100);
           // Повтор с исключением известного опасного FixAll S1172, если он не был исключён
           if (!opts.exclude.includes('S1172')) {
             restoreFromSnapshot(snapshotForDiff, workDir);
@@ -1227,6 +1272,10 @@ function main() {
             autofixState.excluded = opts.exclude.slice();
             fmtRes = runFormat();
             g2 = compilerGate(dotnet.exe, workTargetRel, opts.configuration, env, workDir, timeoutMin, opts.warnAsError);
+            if (!g2.ok) {
+              autofixState.compileErrors = g2.errors.slice(0, 100);
+              for (const e of g2.errors.slice(0, 12)) log(`        ${e.file}:${e.line}:${e.col} ${e.code}: ${e.message}`);
+            }
           }
           if (!g2.ok) {
             restoreFromSnapshot(snapshotForDiff, workDir);
